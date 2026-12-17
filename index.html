@@ -742,7 +742,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const DEFAULT = {
       nameXcm: 5.0,
       nameYcm: 6.5476,
-      employeeIdGapCm: 0.0353,
+      employeeIdGapCm: 0.3496,
       employeeIdSizePt: 5.76,
       titleXcm: 5.0,
       titleYcm: 7.96,
@@ -808,7 +808,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       let nx = cmX(cfg.nameXcm), tx = cmX(cfg.titleXcm), maxName = nx - cmX(cfg.textLeftCm), maxTitle = tx - cmX(cfg.textLeftCm), ns = ptToPx(cfg.nameSizePt), ts = ptToPx(cfg.titleSizePt), ng = ptToPx(cfg.nameLineGapPt), tg = ptToPx(cfg.titleLineGapPt);
       writeLine(ctx, employee.nameAr, nx, cmY(cfg.nameYcm), maxName, ns, Math.max(9, ns * .68), 'ar', cfg.fontColor, 'italic bold');
       writeLine(ctx, employee.nameEn, nx, cmY(cfg.nameYcm) + ng, maxName, ns, Math.max(9, ns * .68), 'en', cfg.fontColor, 'italic bold');
-      // Employee number: unlabelled, right-aligned, with 0.0353 cm clear space
+      // Employee number: unlabelled, right-aligned, shifted down 0.3143 cm after initial 0.0353 cm gap
       // measured from the English name's visible bottom to the digits' visible top.
       if (employee.employeeId != null && String(employee.employeeId).trim()) {
         ctx.save();
