@@ -673,6 +673,7 @@
               value="عبدالرحمن العوين"></div>
           <div class="field"><label for="nameEn">English name</label><input id="nameEn" value="Abdurrahman Alowain">
           </div>
+          <div class="field"><label for="employeeId">Employee number</label><input id="employeeId" inputmode="numeric" autocomplete="off" value="610"></div>
           <div class="field"><label for="titleAr">Arabic job title</label><input id="titleAr" dir="rtl"
               value="أخصائي التواصل الداخلي"></div>
           <div class="field"><label for="titleEn">English job title</label><input id="titleEn"
@@ -740,7 +741,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const $ = id => document.getElementById(id);
     const DEFAULT = {
       nameXcm: 5.0,
-      nameYcm: 6.8,
+      nameYcm: 6.5476,
+      employeeIdGapCm: 0.3820,
+      employeeIdSizePt: 5.76,
       titleXcm: 5.0,
       titleYcm: 7.96,
       textLeftCm: 0.5,
@@ -761,8 +764,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       backStretch: true
     };
     let artworkReady = false, fontsReady = false; let cfg = { ...DEFAULT }, withPhoto = true, frontBg = null, plainBg = null, photoBg = null, backBg = null, cardLogo = null, portrait = null, fontName = 'AlraedahScalarisBoldItalic', fontNameRegular = 'AlraedahScalarisRegular', rows = [], batchPhotos = new Map();
-    const FIELDS = ['nameAr', 'nameEn', 'titleAr', 'titleEn'];
-    const sample = { nameAr: 'عبدالرحمن العوين', nameEn: 'Abdurrahman Alowain', titleAr: 'أخصائي التواصل الداخلي', titleEn: 'Internal Communications Specialist' };
+    const FIELDS = ['nameAr', 'nameEn', 'employeeId', 'titleAr', 'titleEn'];
+    const sample = { nameAr: 'عبدالرحمن العوين', nameEn: 'Abdurrahman Alowain', employeeId: '610', titleAr: 'أخصائي التواصل الداخلي', titleEn: 'Internal Communications Specialist' };
     function val(id) { return $(id).value.trim() }
     function current() { return Object.fromEntries(FIELDS.map(k => [k, val(k)])) }
     function imageFromFile(file) { return new Promise((resolve, reject) => { if (!file) { resolve(null); return } const u = URL.createObjectURL(file), img = new Image(); img.onload = () => { URL.revokeObjectURL(u); resolve(img) }; img.onerror = () => { URL.revokeObjectURL(u); reject(new Error('Unable to load image ' + file.name)) }; img.src = u }) }
@@ -805,6 +808,26 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       let nx = cmX(cfg.nameXcm), tx = cmX(cfg.titleXcm), maxName = nx - cmX(cfg.textLeftCm), maxTitle = tx - cmX(cfg.textLeftCm), ns = ptToPx(cfg.nameSizePt), ts = ptToPx(cfg.titleSizePt), ng = ptToPx(cfg.nameLineGapPt), tg = ptToPx(cfg.titleLineGapPt);
       writeLine(ctx, employee.nameAr, nx, cmY(cfg.nameYcm), maxName, ns, Math.max(9, ns * .68), 'ar', cfg.fontColor, 'italic bold');
       writeLine(ctx, employee.nameEn, nx, cmY(cfg.nameYcm) + ng, maxName, ns, Math.max(9, ns * .68), 'en', cfg.fontColor, 'italic bold');
+      // Employee number: unlabelled, right-aligned, shifted down 0.3143 cm after initial 0.0353 cm gap
+      // measured from the English name's visible bottom to the digits' visible top.
+      if (employee.employeeId != null && String(employee.employeeId).trim()) {
+        ctx.save();
+        const en = fitText(ctx, employee.nameEn || '', maxName, ns, Math.max(9, ns * .68), 'italic bold');
+        const enMetrics = ctx.measureText(en.str);
+        const englishBottom = cmY(cfg.nameYcm) + ng + (enMetrics.actualBoundingBoxDescent || ns * 0.25);
+        const idSize = ptToPx(cfg.employeeIdSizePt);
+        ctx.font = `${idSize}px "${fontNameRegular}",Arial,sans-serif`;
+        const idText = String(employee.employeeId).trim();
+        const idMetrics = ctx.measureText(idText);
+        // Alphabetic baseline gives a reliable physical bounding-box gap.
+        const idBaseline = englishBottom + cmY(cfg.employeeIdGapCm) + (idMetrics.actualBoundingBoxAscent || idSize * 0.75);
+        ctx.fillStyle = cfg.roleColor;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'alphabetic';
+        ctx.direction = 'ltr';
+        ctx.fillText(idText, nx, idBaseline, maxName);
+        ctx.restore();
+      }
       writeLine(ctx, employee.titleAr, tx, cmY(cfg.titleYcm), maxTitle, ts, Math.max(6, ts * .78), 'ar', cfg.roleColor, 'normal');
       writeLine(ctx, employee.titleEn, tx, cmY(cfg.titleYcm) + tg, maxTitle, ts, Math.max(6, ts * .78), 'en', cfg.roleColor, 'normal');
     }
@@ -856,15 +879,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     async function readXlsx(file) { let z = await JSZip.loadAsync(file), work = z.file('xl/workbook.xml'); if (!work) throw Error('Missing xl/workbook.xml'); let wd = xml(await work.async('string')), sheet = xchildren(wd, 'sheet')[0]; if (!sheet) throw Error('No sheets in workbook'); let rid = sheet.getAttribute('r:id') || sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); let relfile = z.file('xl/_rels/workbook.xml.rels'), path = 'xl/worksheets/sheet1.xml'; if (relfile) { let rels = xml(await relfile.async('string')); let rel = xchildren(rels, 'Relationship').find(x => x.getAttribute('Id') === rid); if (rel) { let target = rel.getAttribute('Target') || ''; path = target.startsWith('/') ? target.slice(1) : target.startsWith('xl/') ? target : 'xl/' + target.replace(/^\.\.\//, '') } } let sf = z.file(path); if (!sf) throw Error('Worksheet not found: ' + path); let ss = []; if (z.file('xl/sharedStrings.xml')) { let sd = xml(await z.file('xl/sharedStrings.xml').async('string')); ss = xchildren(sd, 'si').map(si => xchildren(si, 't').map(t => t.textContent).join('')) } let doc = xml(await sf.async('string')), rows = []; for (let r of xchildren(doc, 'sheetData')[0]?.children || []) { if (r.localName !== 'row') continue; let arr = []; for (let c of Array.from(r.children).filter(c => c.localName === 'c')) { let col = excelColumns(c.getAttribute('r') || 'A'), type = c.getAttribute('t'), v = direct(c, 'v')?.textContent || '', inline = direct(c, 'is'); if (type === 's') v = ss[Number(v)] || ''; else if (type === 'inlineStr' && inline) v = xchildren(inline, 't').map(t => t.textContent).join(''); arr[col] = v } rows.push(arr) } return rows }
     function parseCsv(raw) { raw = raw.replace(/^\ufeff/, ''); let result = [], row = [], val = '', quoted = false; for (let i = 0; i < raw.length; i++) { let ch = raw[i]; if (quoted) { if (ch === '"' && raw[i + 1] === '"') { val += '"'; i++ } else if (ch === '"') quoted = false; else val += ch } else if (ch === '"') quoted = true; else if (ch === ',') { row.push(val); val = '' } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && raw[i + 1] === '\n') i++; row.push(val); if (row.some(v => v.trim())) result.push(row); row = []; val = '' } else val += ch } row.push(val); if (row.some(v => v.trim())) result.push(row); return result }
     function normalized(k) { return String(k || '').toLowerCase().trim().replace(/[\s_\-]+/g, '').replace(/[\u200e\u200f]/g, '') }
-    const aliases = { nameAr: ['arabicname', 'namear', 'arname', 'الاسمالعربي', 'اسمالموظفبالعربي'], nameEn: ['englishname', 'nameen', 'enname', 'الاسمالانجليزي', 'اسمالموظفبالانجليزي'], titleAr: ['arabictitle', 'titlear', 'jobtitlear', 'المسمىالوظيفيبالعربي', 'المسمىالعربي'], titleEn: ['englishtitle', 'titleen', 'jobtitleen', 'المسمىالوظيفيبالانجليزي', 'المسمىالانجليزي'], photo: ['photo', 'photofilename', 'image', 'picture', 'الصورة', 'اسمالصورة'], layout: ['layout', 'cardtype', 'withphoto', 'التصميم', 'النوع'] };
-    function normalizeRows(data) { if (!data.length) throw Error('Empty spreadsheet'); let headers = data[0].map(normalized); let cols = {}; for (let [name, possible] of Object.entries(aliases)) { let i = headers.findIndex(h => possible.includes(h)); cols[name] = i } for (let required of ['nameAr', 'nameEn', 'titleAr', 'titleEn']) if (cols[required] < 0) throw Error('Missing column: ' + required + '. Download the template.'); let out = []; for (let i = 1; i < data.length; i++) { let row = data[i], get = k => cols[k] < 0 ? '' : String(row[cols[k]] || '').trim(); if (!row.some(v => String(v || '').trim())) continue; let obj = { nameAr: get('nameAr'), nameEn: get('nameEn'), titleAr: get('titleAr'), titleEn: get('titleEn'), photo: get('photo'), layout: get('layout') }; if (!obj.nameAr && !obj.nameEn) continue; out.push(obj) } return out }
+    const aliases = { nameAr: ['arabicname', 'namear', 'arname', 'الاسمالعربي', 'اسمالموظفبالعربي'], nameEn: ['englishname', 'nameen', 'enname', 'الاسمالانجليزي', 'اسمالموظفبالانجليزي'], titleAr: ['arabictitle', 'titlear', 'jobtitlear', 'المسمىالوظيفيبالعربي', 'المسمىالعربي'], titleEn: ['englishtitle', 'titleen', 'jobtitleen', 'المسمىالوظيفيبالانجليزي', 'المسمىالانجليزي'], photo: ['photo', 'photofilename', 'portraitfilename', 'image', 'picture', 'الصورة', 'اسمالصورة'], employeeId: ['employeeid', 'employeenumber', 'staffnumber', 'staffid', 'الرقمالوظيفي', 'رقمالموظف'], layout: ['layout', 'cardtype', 'withphoto', 'التصميم', 'النوع'] };
+    function normalizeRows(data) { if (!data.length) throw Error('Empty spreadsheet'); let headers = data[0].map(normalized); let cols = {}; for (let [name, possible] of Object.entries(aliases)) { let i = headers.findIndex(h => possible.includes(h)); cols[name] = i } for (let required of ['nameAr', 'nameEn', 'titleAr', 'titleEn', 'employeeId']) if (cols[required] < 0) throw Error('Missing column: ' + required + '. Download the template.'); let out = []; for (let i = 1; i < data.length; i++) { let row = data[i], get = k => cols[k] < 0 ? '' : String(row[cols[k]] || '').trim(); if (!row.some(v => String(v || '').trim())) continue; let obj = { nameAr: get('nameAr'), nameEn: get('nameEn'), employeeId: get('employeeId'), titleAr: get('titleAr'), titleEn: get('titleEn'), photo: get('photo'), layout: get('layout') }; if (!obj.nameAr && !obj.nameEn) continue; out.push(obj) } return out }
     $('excelFile').onchange = async e => { let f = e.target.files[0]; if (!f) return; try { let table = f.name.toLowerCase().endsWith('.csv') ? parseCsv(await f.text()) : await readXlsx(f); rows = normalizeRows(table); $('excelBox').classList.add('good'); $('excelLabel').textContent = f.name; $('batchCount').textContent = rows.length + ' records'; setStatus('Loaded ' + rows.length + ' employee records. Batch is ready.', 'success') } catch (err) { rows = []; $('batchCount').textContent = '0 records'; setStatus('Excel error: ' + err.message, 'warn') } };
     function imageKey(s) { return String(s || '').toLowerCase().trim().replace(/\.(png|jpg|jpeg|webp)$/i, '').replace(/[^a-z0-9\u0600-\u06ff]/g, '') }
     $('photosFiles').onchange = e => { batchPhotos.clear(); for (let f of e.target.files) batchPhotos.set(imageKey(f.name), f); $('photosLabel').textContent = batchPhotos.size + ' image(s) selected'; $('photosBox').classList.toggle('good', batchPhotos.size > 0); if (rows.length) setStatus('Loaded ' + rows.length + ' employees and ' + batchPhotos.size + ' photo files.', 'success') };
     function matchPhoto(e) { let trials = [e.photo, e.nameEn, e.nameAr].filter(Boolean); for (let p of trials) { let match = batchPhotos.get(imageKey(p)); if (match) return match } return null }
     function isPhotoLayout(e) { return !!matchPhoto(e) }
     const escCsv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const sampleSheet = [['Arabic Name', 'English Name', 'Arabic Title', 'English Title', 'Photo Filename'], ['أحمد الحربي', 'Ahmed Alharbi', 'أخصائي التواصل الداخلي', 'Internal Communications Specialist', 'ahmed.jpg'], ['نورة العلوان', 'Norah Alnoran', 'أخصائية', 'Specialist', '']];
+    const sampleSheet = [['Arabic Name', 'English Name', 'Employee ID', 'Arabic Title', 'English Title', 'Photo Filename'], ['أحمد الحربي', 'Ahmed Alharbi', '610', 'أخصائي التواصل الداخلي', 'Internal Communications Specialist', 'ahmed.jpg'], ['نورة العلوان', 'Norah Alnoran', '00611', 'أخصائية', 'Specialist', '']];
     $('csvTemplate').onclick = () => { let s = '\ufeff' + sampleSheet.map(a => a.map(escCsv).join(',')).join('\r\n'); downloadBlob(new Blob([s], { type: 'text/csv;charset=utf-8' }), 'alraedah_id_template.csv') };
     function sheetXml(table) { let letters = n => { let s = ''; for (n++; n; n = Math.floor((n - 1) / 26))s = String.fromCharCode(65 + (n - 1) % 26) + s; return s }; let cells = table.map((row, i) => `<row r="${i + 1}">${row.map((v, j) => `<c r="${letters(j)}${i + 1}" t="inlineStr"><is><t>${String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</t></is></c>`).join('')}</row>`).join(''); return `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${cells}</sheetData></worksheet>` }
     $('xlsxTemplate').onclick = async () => { let z = new JSZip(); z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'); z.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'); z.file('xl/workbook.xml', '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Employees" sheetId="1" r:id="rId1"/></sheets></workbook>'); z.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'); z.file('xl/worksheets/sheet1.xml', sheetXml(sampleSheet)); downloadBlob(await z.generateAsync({ type: 'blob', compression: 'DEFLATE' }), 'alraedah_id_template.xlsx') };
@@ -872,7 +895,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (!rows.length) { setStatus('Upload an Excel or CSV employee file first.', 'warn'); return }
       if (!frontBg || !photoBg || !backBg || !cardLogo) { setStatus('Artwork is still loading. Try again.', 'warn'); return }
       let btn = $('batchExport'), prior = btn.textContent; btn.disabled = true;
-      let zip = new JSZip(), report = [['English Name', 'Arabic Name', 'Layout', 'Photo Filename', 'Status']], ok = 0, noPhoto = 0, failures = [], usedNames = new Map();
+      let zip = new JSZip(), report = [['English Name', 'Arabic Name', 'Employee ID', 'Layout', 'Photo Filename', 'Status']], ok = 0, noPhoto = 0, failures = [], usedNames = new Map();
       try {
         for (let i = 0; i < rows.length; i++) {
           const e = rows[i], photoFile = matchPhoto(e); let pic = null, photoStatus = 'not supplied';
@@ -886,7 +909,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           const front = await jpgBytes(makeCanvas(e, mode, pic));
           const back = await jpgBytes(makeCanvas(e, mode, pic, true));
           zip.file(tag + '_ID_Card.pdf', pdfFromJpegPages([front, back]));
-          report.push([e.nameEn, e.nameAr, mode ? 'with photo' : 'without photo', photoStatus, 'exported']); ok++;
+          report.push([e.nameEn, e.nameAr, e.employeeId, mode ? 'with photo' : 'without photo', photoStatus, 'exported']); ok++;
         }
         zip.file('manifest.csv', '\ufeff' + report.map(a => a.map(escCsv).join(',')).join('\r\n'));
         let blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }, m => { btn.textContent = 'Compressing ' + Math.round(m.percent) + '%' });
