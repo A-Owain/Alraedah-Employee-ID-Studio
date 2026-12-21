@@ -808,24 +808,25 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       let nx = cmX(cfg.nameXcm), tx = cmX(cfg.titleXcm), maxName = nx - cmX(cfg.textLeftCm), maxTitle = tx - cmX(cfg.textLeftCm), ns = ptToPx(cfg.nameSizePt), ts = ptToPx(cfg.titleSizePt), ng = ptToPx(cfg.nameLineGapPt), tg = ptToPx(cfg.titleLineGapPt);
       writeLine(ctx, employee.nameAr, nx, cmY(cfg.nameYcm), maxName, ns, Math.max(9, ns * .68), 'ar', cfg.fontColor, 'italic bold');
       writeLine(ctx, employee.nameEn, nx, cmY(cfg.nameYcm) + ng, maxName, ns, Math.max(9, ns * .68), 'en', cfg.fontColor, 'italic bold');
-      // Employee number: unlabelled, right-aligned, shifted down 0.3143 cm after initial 0.0353 cm gap
-      // measured from the English name's visible bottom to the digits' visible top.
+      // Keep the employee-number baseline fixed across every card (individual and batch).
+      // Never derive its Y position from the employee's name or digits: text ink
+      // bounds vary with letters, font fitting and digit glyph shapes.
       if (employee.employeeId != null && String(employee.employeeId).trim()) {
         ctx.save();
-        const en = fitText(ctx, employee.nameEn || '', maxName, ns, Math.max(9, ns * .68), 'italic bold');
-        const enMetrics = ctx.measureText(en.str);
-        const englishBottom = cmY(cfg.nameYcm) + ng + (enMetrics.actualBoundingBoxDescent || ns * 0.25);
         const idSize = ptToPx(cfg.employeeIdSizePt);
+        // Reference glyphs are constant for all employees, retaining the approved
+        // position relative to the original sample card without variable metrics.
+        ctx.font = `italic bold ${ns}px "${fontName}",Arial,sans-serif`;
+        const fixedNameDescent = ctx.measureText('Abdurrahman Alowain').actualBoundingBoxDescent || ns * 0.25;
         ctx.font = `${idSize}px "${fontNameRegular}",Arial,sans-serif`;
-        const idText = String(employee.employeeId).trim();
-        const idMetrics = ctx.measureText(idText);
-        // Alphabetic baseline gives a reliable physical bounding-box gap.
-        const idBaseline = englishBottom + cmY(cfg.employeeIdGapCm) + (idMetrics.actualBoundingBoxAscent || idSize * 0.75);
+        const fixedNumberAscent = ctx.measureText('610').actualBoundingBoxAscent || idSize * 0.75;
+        const idBaseline = cmY(cfg.nameYcm) + ng + fixedNameDescent +
+          cmY(cfg.employeeIdGapCm) + fixedNumberAscent;
         ctx.fillStyle = cfg.roleColor;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'alphabetic';
         ctx.direction = 'ltr';
-        ctx.fillText(idText, nx, idBaseline, maxName);
+        ctx.fillText(String(employee.employeeId).trim(), nx, idBaseline, maxName);
         ctx.restore();
       }
       writeLine(ctx, employee.titleAr, tx, cmY(cfg.titleYcm), maxTitle, ts, Math.max(6, ts * .78), 'ar', cfg.roleColor, 'normal');
