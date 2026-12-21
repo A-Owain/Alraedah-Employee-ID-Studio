@@ -742,7 +742,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const DEFAULT = {
       nameXcm: 5.0,
       nameYcm: 6.5476,
-      employeeIdGapCm: 0.3820,
+      employeeIdBottomCm: 1.1401,
       employeeIdSizePt: 5.76,
       titleXcm: 5.0,
       titleYcm: 7.96,
@@ -808,25 +808,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       let nx = cmX(cfg.nameXcm), tx = cmX(cfg.titleXcm), maxName = nx - cmX(cfg.textLeftCm), maxTitle = tx - cmX(cfg.textLeftCm), ns = ptToPx(cfg.nameSizePt), ts = ptToPx(cfg.titleSizePt), ng = ptToPx(cfg.nameLineGapPt), tg = ptToPx(cfg.titleLineGapPt);
       writeLine(ctx, employee.nameAr, nx, cmY(cfg.nameYcm), maxName, ns, Math.max(9, ns * .68), 'ar', cfg.fontColor, 'italic bold');
       writeLine(ctx, employee.nameEn, nx, cmY(cfg.nameYcm) + ng, maxName, ns, Math.max(9, ns * .68), 'en', cfg.fontColor, 'italic bold');
-      // Keep the employee-number baseline fixed across every card (individual and batch).
-      // Never derive its Y position from the employee's name or digits: text ink
-      // bounds vary with letters, font fitting and digit glyph shapes.
+      // Keep the visible bottom of the employee number 1.1401 cm above
+      // the physical bottom edge of the 8.8 cm card, for every employee.
       if (employee.employeeId != null && String(employee.employeeId).trim()) {
         ctx.save();
         const idSize = ptToPx(cfg.employeeIdSizePt);
-        // Reference glyphs are constant for all employees, retaining the approved
-        // position relative to the original sample card without variable metrics.
-        ctx.font = `italic bold ${ns}px "${fontName}",Arial,sans-serif`;
-        const fixedNameDescent = ctx.measureText('Abdurrahman Alowain').actualBoundingBoxDescent || ns * 0.25;
+        const idText = String(employee.employeeId).trim();
         ctx.font = `${idSize}px "${fontNameRegular}",Arial,sans-serif`;
-        const fixedNumberAscent = ctx.measureText('610').actualBoundingBoxAscent || idSize * 0.75;
-        const idBaseline = cmY(cfg.nameYcm) + ng + fixedNameDescent +
-          cmY(cfg.employeeIdGapCm) + fixedNumberAscent;
+        const inkDescent = ctx.measureText(idText).actualBoundingBoxDescent || 0;
+        const targetBottomY = cmY(CMH - cfg.employeeIdBottomCm);
         ctx.fillStyle = cfg.roleColor;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'alphabetic';
         ctx.direction = 'ltr';
-        ctx.fillText(String(employee.employeeId).trim(), nx, idBaseline, maxName);
+        ctx.fillText(idText, nx, targetBottomY - inkDescent, maxName);
         ctx.restore();
       }
       writeLine(ctx, employee.titleAr, tx, cmY(cfg.titleYcm), maxTitle, ts, Math.max(6, ts * .78), 'ar', cfg.roleColor, 'normal');
